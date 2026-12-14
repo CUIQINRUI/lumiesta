@@ -972,7 +972,7 @@ const SOUND_YT={waves:'qyqTPEj9s5Y', fire:'N_g3AiXF-q8', noise:'xRuHxlUoy2s'};
 const SOUND_SRC=SOUND_YT;
 const SNAME={fire:'장작',waves:'파도',noise:'노이즈'};
 const VOL=60;
-let yt=null, ytReady=false, ytWant=null, ytFail=false, volTimer=0, ytVol=0;
+let yt=null, ytReady=false, ytWant=null, ytFail=false, volTimer=0, ytVol=0, ytVid=null;
 function ytLoad(){
   if(window.YT&&YT.Player){ ytMake(); return; }
   if(document.getElementById('ytapi')) return;
@@ -986,15 +986,15 @@ function ytLoad(){
 function ytMake(){
   if(yt) return;
   yt=new YT.Player('ytplayer',{width:200,height:200,videoId:SOUND_YT[sound],
-    playerVars:{playsinline:1,controls:0,disablekb:1,rel:0,loop:1,playlist:SOUND_YT[sound]},
+    playerVars:{playsinline:1,controls:0,disablekb:1,rel:0},
     events:{
       onReady:()=>{ ytReady=true; yt.setVolume(0); if(ytWant) ytStart(ytWant); },
       onError:()=>{ ytFail=true; soundLabel(); },
-      onStateChange:e=>{ if(e.data===YT.PlayerState.ENDED && ytWant){ yt.seekTo(0); yt.playVideo(); } if(e.data===YT.PlayerState.PLAYING){ ytFail=false; soundLabel(); } }
+      onStateChange:e=>{ if(e.data===YT.PlayerState.ENDED && ytWant){ yt.loadVideoById({videoId:SOUND_YT[ytWant],startSeconds:0}); } if(e.data===YT.PlayerState.PLAYING){ ytFail=false; soundLabel(); } }
     }});
   const f=yt.getIframe&&yt.getIframe(); if(f) f.setAttribute('allow','autoplay; encrypted-media');
 }
-function ytStart(k){ const id=SOUND_YT[k]; yt.loadPlaylist([id],0,0); yt.setLoop(true); yt.setVolume(0); ytVol=0; yt.playVideo(); ramp(VOL,2000); }
+function ytStart(k){ const id=SOUND_YT[k]; ytVid=id; yt.setVolume(0); ytVol=0; yt.loadVideoById({videoId:id,startSeconds:0}); ramp(VOL,2000); }   // always load the chosen sound, never the one the player was created with
 function ramp(to,ms,done){ clearInterval(volTimer); const from=ytVol, s=performance.now();
   volTimer=setInterval(()=>{ const p=Math.min(1,(performance.now()-s)/ms); ytVol=from+(to-from)*p; try{ yt.setVolume(Math.round(ytVol)); }catch(e){} if(p>=1){ clearInterval(volTimer); done&&done(); } },60); }
 function playSound(){ ytWant=sound; if(ytReady){ ytFail=false; ytStart(sound); } else { ytFail=false; ytLoad(); } soundLabel();
