@@ -795,11 +795,12 @@ addEventListener('scroll',onScroll,{passive:true}); onScroll();
   document.addEventListener('lumi-status',e=>{ const on=e.detail==='on'; btn.classList.toggle('on',on);
     bt.textContent= on?'센서 연결됨': e.detail==='nochrome'?'크롬에서 연결':'센서 연결'; if(on){ base=null; warm=[]; sm=null; } });
   document.addEventListener('lumi-raw',e=>{ const n=e.detail;
-    if(base===null){ warm.push(n); if(warm.length>=10){ base=warm.reduce((a,b)=>a+b,0)/warm.length; } return; }
+    // this pillow reads ~40 when flat and ~950 when bent: higher = pressed.
+    // rest level = the lowest recent value, so it never matters how the pillow was held when connecting
     sm = sm===null ? n : sm+(n-sm)*0.35;              // smooth out the ±20 wobble
-    const dev=Math.abs(sm-base);
-    if(dev<NOISE) base+= (sm-base)*0.02;               // drift back to rest while untouched
-    peak=Math.max(800, peak*0.9995, dev);              // rest ~40, full bend ~950 on this pillow
+    if(base===null || sm<base) base=sm; else if(sm-base<NOISE) base+=(sm-base)*0.02;
+    const dev=Math.max(0, sm-base);
+    peak=Math.max(800, peak*0.9995, dev);
     target=Math.min(1,Math.max(0,dev-NOISE)/(peak*0.9-NOISE)); kick(); });
   window.__lumiestaPress=v=>{ target=Math.max(0,Math.min(1,v)); kick(); };   // test hook
   function kick(){ if(!raf){ last=performance.now(); raf=requestAnimationFrame(step); } }
