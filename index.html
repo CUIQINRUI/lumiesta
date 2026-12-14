@@ -793,7 +793,8 @@ addEventListener('scroll',onScroll,{passive:true}); onScroll();
   window.__dusk=0;
   btn.addEventListener('click',()=>{ if(window.connectSensor) window.connectSensor(); });
   document.addEventListener('lumi-status',e=>{ const on=e.detail==='on'; btn.classList.toggle('on',on);
-    bt.textContent= on?'센서 연결됨': e.detail==='nochrome'?'크롬에서 연결':'센서 연결'; if(on){ base=null; warm=[]; sm=null; } });
+    const rm=e.detail==='remote'; btn.classList.toggle('on',on||rm);
+    bt.textContent= on?'센서 연결됨': rm?'센서 연결됨 (원격)': e.detail==='nochrome'?'크롬에서 연결':'센서 연결'; if(on){ base=null; warm=[]; sm=null; } });
   document.addEventListener('lumi-raw',e=>{ const n=e.detail;
     // this pillow reads ~40 when flat and ~950 when bent: higher = pressed.
     // rest level = the lowest recent value, so it never matters how the pillow was held when connecting
@@ -939,7 +940,7 @@ $('sounds').addEventListener('click',e=>{ const b=e.target.closest('button'); if
 // Arduino -> app : one line per reading, e.g. "512" or "M:512" (flex sensor raw 0-1023)
 // app -> Arduino : "OFF\n" fade the lamp out, "ON\n" turn the lamp back on
 let port=null, writer=null, rawPrev=null, liveMotion=null;
-async function send(cmd){ try{ if(writer) await writer.write(new TextEncoder().encode(cmd+'\n')); }catch(e){} }
+async function send(cmd){ try{ if(writer) await writer.write(new TextEncoder().encode(cmd+'\n')); else if(window.__relay) window.__relay.cmd(cmd); }catch(e){} }
 // one shared connection for the whole site: the app and the website both listen to 'lumi-raw'
 async function connectSensor(){
   if(port) return true;
@@ -964,10 +965,41 @@ document.addEventListener('lumi-raw',e=>{ const n=e.detail;
   rawPrev=rawSm; });
 document.addEventListener('lumi-status',e=>{
   if(e.detail==='on'){ ph.classList.add('on'); $('lampTxt').textContent='센서 연결됨'; }
+  else if(e.detail==='remote'){ ph.classList.add('on'); $('lampTxt').textContent='센서 연결됨 (원격)'; }
   else if(e.detail==='off'){ ph.classList.remove('on'); $('lampTxt').textContent='센서 연결'; }
   else if(e.detail==='nochrome'){ $('lampTxt').textContent='크롬에서 연결'; }
 });
 $('serialBtn').addEventListener('click',connectSensor);
+
+
+// ---------- Supabase realtime relay ----------
+// The computer with the USB sensor shares readings on a Supabase broadcast channel.
+// Phones that opened the app from the QR receive them, and can send OFF/ON back to the lamp.
+const SB_URL='https://drarchjinrsdzskwgvxu.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyYXJjaGppbnJzZHpza3dndnh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NjcyMjgsImV4cCI6MjEwOTI0MzIyOH0.28AjYKWzUb7oTTiY68QEYGY90vOa-eN3FZaYLaT9xS0';   // public anon key, safe to ship
+(function(){
+  if(!SB_URL || SB_URL.indexOf('__')===0) return;
+  let ch=null, ready=false, lastOut=0, lastIn=0, remote=false;
+  const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  sc.onload=()=>{ try{
+    const sb=window.supabase.createClient(SB_URL,SB_KEY);
+    ch=sb.channel('lumiesta-live',{config:{broadcast:{self:false}}});
+    ch.on('broadcast',{event:'raw'},({payload})=>{
+      if(port) return;                                   // this device has its own sensor
+      lastIn=Date.now();
+      if(!remote){ remote=true; document.dispatchEvent(new CustomEvent('lumi-status',{detail:'remote'})); }
+      document.dispatchEvent(new CustomEvent('lumi-raw',{detail:payload.v}));
+    });
+    ch.on('broadcast',{event:'cmd'},({payload})=>{ if(port && writer) writer.write(new TextEncoder().encode(payload.c+'\n')).catch(()=>{}); });
+    ch.subscribe(st=>{ ready = st==='SUBSCRIBED'; });
+  }catch(e){} };
+  document.head.appendChild(sc);
+  document.addEventListener('lumi-raw',e=>{            // share local readings (10 per second at most)
+    if(!port || !ready) return; const now=Date.now(); if(now-lastOut<100) return; lastOut=now;
+    ch.send({type:'broadcast',event:'raw',payload:{v:e.detail}});
+  });
+  setInterval(()=>{ if(remote && Date.now()-lastIn>3000){ remote=false; document.dispatchEvent(new CustomEvent('lumi-status',{detail:'off'})); } },1000);
+  window.__relay={ cmd:c=>{ if(ready) ch.send({type:'broadcast',event:'cmd',payload:{c}}); }, get ready(){return ready;} };
+})();
 
 window.__lumiestaMotion=v=>{ liveMotion=v; };   // test hook
 // ---------- simulated sensor (used when no board is connected) ----------
