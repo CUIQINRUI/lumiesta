@@ -884,10 +884,12 @@ addEventListener('scroll',onScroll,{passive:true}); onScroll();
   let base=null, warm=[], sm=null, peak=800, target=0, L=0, last=0, raf=0;
   const NOISE=40;   // flex sensor wobbles about ±20 at rest
   window.__dusk=0;
+  if(!('serial' in navigator)) bt.textContent='컴퓨터 연결 대기';
   btn.addEventListener('click',()=>{ if(window.connectSensor) window.connectSensor(); });
   document.addEventListener('lumi-status',e=>{ const on=e.detail==='on'; btn.classList.toggle('on',on);
     const rm=e.detail==='remote'; btn.classList.toggle('on',on||rm);
-    bt.textContent= on?'센서 연결됨': rm?'센서 연결됨 (원격)': e.detail==='nochrome'?'크롬에서 연결':'센서 연결'; if(on){ base=null; warm=[]; sm=null; } });
+    bt.textContent= on?'센서 연결됨': rm?'센서 연결됨 (원격)': e.detail==='nochrome'?'컴퓨터에서 센서를 연결해 주세요': ('serial' in navigator)?'센서 연결':'컴퓨터 연결 대기';
+    if(e.detail==='nochrome'){ clearTimeout(bt._t); bt._t=setTimeout(()=>{ if(!btn.classList.contains('on')) bt.textContent='컴퓨터 연결 대기'; },3500); } if(on){ base=null; warm=[]; sm=null; } });
   document.addEventListener('lumi-raw',e=>{ const n=e.detail;
     // this pillow reads ~40 when flat and ~950 when bent: higher = pressed.
     // rest level = the lowest recent value, so it never matters how the pillow was held when connecting
@@ -1050,6 +1052,9 @@ async function connectSensor(){
   return true;
 }
 window.connectSensor=connectSensor;
+// phones can't use USB: they wait for the computer's sensor through the Supabase relay
+const NOSERIAL=!('serial' in navigator);
+if(NOSERIAL) $('lampTxt').textContent='컴퓨터 연결 대기';
 let rawSm=null;
 document.addEventListener('lumi-raw',e=>{ const n=e.detail;
   rawSm = rawSm===null ? n : rawSm+(n-rawSm)*0.35;          // smooth the ±20 sensor wobble
@@ -1059,8 +1064,8 @@ document.addEventListener('lumi-raw',e=>{ const n=e.detail;
 document.addEventListener('lumi-status',e=>{
   if(e.detail==='on'){ ph.classList.add('on'); $('lampTxt').textContent='센서 연결됨'; }
   else if(e.detail==='remote'){ ph.classList.add('on'); $('lampTxt').textContent='센서 연결됨 (원격)'; }
-  else if(e.detail==='off'){ ph.classList.remove('on'); $('lampTxt').textContent='센서 연결'; }
-  else if(e.detail==='nochrome'){ $('lampTxt').textContent='크롬에서 연결'; }
+  else if(e.detail==='off'){ ph.classList.remove('on'); $('lampTxt').textContent=NOSERIAL?'컴퓨터 연결 대기':'센서 연결'; }
+  else if(e.detail==='nochrome'){ const el=$('lampTxt'); el.textContent='컴퓨터에서 센서를 연결해 주세요'; clearTimeout(el._t); el._t=setTimeout(()=>{ if(!ph.classList.contains('on')) el.textContent='컴퓨터 연결 대기'; },3500); }
 });
 $('serialBtn').addEventListener('click',connectSensor);
 
