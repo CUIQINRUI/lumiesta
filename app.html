@@ -48,7 +48,18 @@ nav.links{display:flex;gap:36px;font-family:var(--sans);font-size:15px}
 .logo{font-family:var(--serif);font-style:italic;font-weight:400;font-synthesis:none;font-size:32px;display:inline-flex;align-items:flex-start;gap:3px;justify-self:center}
 .logo i{width:8px;height:8px;border-radius:50%;background:var(--orange);margin-top:4px}
 .hright{justify-self:end}
-.menu{display:none;width:22px;height:12px;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor}
+.menu{display:none;position:relative;z-index:2;width:22px;height:12px;padding:0;background:none;border:0;border-top:1.5px solid currentColor;border-bottom:1.5px solid currentColor;color:inherit;cursor:pointer;transition:transform .3s,height .3s}
+.menu::before{content:"";position:absolute;inset:-14px}
+html.navopen .menu{height:0;border-bottom:0;transform:rotate(45deg)}
+html.navopen .menu::after{content:"";position:absolute;left:0;top:-1.5px;width:22px;border-top:1.5px solid currentColor;transform:rotate(-90deg)}
+.mnav{position:fixed;inset:0;z-index:39;background:var(--cream);color:var(--ink);display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 var(--m);opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+html.navopen .mnav{opacity:1;visibility:visible}
+html.navopen .clock,html.navopen .sense{opacity:0;pointer-events:none}
+html.navopen header{color:var(--ink);background:transparent!important;backdrop-filter:none!important}
+html.navopen header .logo,html.navopen header .hright{position:relative;z-index:2}
+.mnav a{display:flex;align-items:baseline;justify-content:space-between;padding:18px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 15%,transparent);color:inherit;text-decoration:none}
+.mnav b{font-size:48px;font-weight:400;line-height:1}
+.mnav span{font-size:14px;opacity:.7}
 .btn{display:inline-flex;align-items:center;font-family:var(--sans);font-weight:500;font-size:15px;padding:14px 26px;border-radius:999px;transition:transform .2s,box-shadow .3s;cursor:pointer;border:1px solid transparent}
 .btn:hover{transform:translateY(-1px);box-shadow:0 0 0 6px color-mix(in srgb,var(--apricot) 45%,transparent)}
 .btn.ink{background:var(--ink);color:var(--cream)}
@@ -548,10 +559,16 @@ html.mlay .ap-qr{margin-top:28px}
 <div class="bar">책상 위 20분, 낮잠을 위한 작은 노을</div>
 <header id="hdr">
   <nav class="links"><a href="#lamp" data-go="lamp">Product</a><a href="#appui" data-go="appui">App</a><a href="#ds" data-go="ds">About</a></nav>
-  <span class="menu" aria-label="메뉴"></span>
+  <button class="menu" type="button" aria-label="메뉴 열기" aria-expanded="false"></button>
   <a class="logo" href="#top" data-go="home">Lumiesta<i></i></a>
   <div class="hright"><a class="btn ink" href="#appui" data-go="appui">Get the app</a><a class="applink" href="#appui" data-go="appui">App ↗</a></div>
 </header>
+  <nav class="mnav" aria-label="메뉴">
+    <a href="#top" data-go="home"><b class="serif">Home</b><span class="kr">처음으로</span></a>
+    <a href="#lamp" data-go="lamp"><b class="serif">Product</b><span class="kr">조명</span></a>
+    <a href="#appui" data-go="appui"><b class="serif">App</b><span class="kr">쪽잠 앱</span></a>
+    <a href="#ds" data-go="ds"><b class="serif">About</b><span class="kr">디자인 시스템</span></a>
+  </nav>
 
 <main id="home">
   <section class="hero" id="top" data-tone="light">
@@ -847,6 +864,14 @@ document.addEventListener('click', e=>{
   if(p!==cur){ show(p); }
   requestAnimationFrame(()=>{ if(t && href!=='#top') t.scrollIntoView({behavior: p!==cur ? 'auto' : 'smooth'}); else scrollTo(0,0); onScroll(); });
 });
+
+// phone menu
+(function(){ const H=document.documentElement, b=document.querySelector('header .menu');
+  const set=o=>{ H.classList.toggle('navopen',o); b.setAttribute('aria-expanded',o); b.setAttribute('aria-label',o?'메뉴 닫기':'메뉴 열기'); };
+  b.addEventListener('click',()=>set(!H.classList.contains('navopen')));
+  document.querySelectorAll('.mnav a').forEach(a=>a.addEventListener('click',()=>set(false)));
+  addEventListener('keydown',e=>{ if(e.key==='Escape') set(false); });
+  addEventListener('resize',()=>{ if(!H.classList.contains('mlay')) set(false); }); })();
 (()=>{ const h=location.hash; if(h==='#appui') show('appui'); else if(h==='#ds') show('ds'); else if(h==='#lamp'||h==='#lp-states') show('lamp'); })();
 
 // reveal
